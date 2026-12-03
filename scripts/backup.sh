@@ -6,7 +6,7 @@ ARCHIVE="$BACKUP_DIR/backup_$DATE.tar.gz"
 TMP_DIR="/tmp/backup_$DATE"
 MAX_BACKUPS=5
 
-mkdir -p "$TMP_DIR/sql" "$TMP_DIR/configs"
+mkdir -p "$TMP_DIR/sql" "$TMP_DIR/configs" "$BACKUP_DIR"
 
 update_status() {
   echo "{\"running\":true,\"step\":\"$1\",\"percent\":$2,\"started_at\":\"$3\"}" > "$STATUS_FILE"
@@ -16,7 +16,7 @@ START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 # Etape 1 -- Dump MySQL
 update_status "Sauvegarde MySQL (1/4)" 10 "$START"
-for DB in archimind chauffy delix yougoo; do
+for DB in kilafia chauffy delix yougoo; do
   mysqldump -u root -p'2fHjK6B3BJlzsundRJJYyGrIf7Z' --no-tablespaces "$DB" > "$TMP_DIR/sql/$DB.sql"
 done
 
@@ -26,7 +26,7 @@ tar czf "$TMP_DIR/www.tar.gz" \
   --exclude='*/vendor' \
   --exclude='*/node_modules' \
   --exclude='*/.git' \
-  -C /var/www archimind chauffy-backend chauffy-dashboard delix-backend yougoo-global-backend
+  -C /var/www kilafia-backend chauffy-backend chauffy-dashboard delix-backend yougoo-global-backend yougoo-dashboard yougoo-website sauvegarde
 
 # Etape 3 -- Configs Apache + Supervisor
 update_status "Sauvegarde configurations (3/4)" 75 "$START"
@@ -38,7 +38,7 @@ tar czf "$ARCHIVE" -C /tmp "backup_$DATE"
 rm -rf "$TMP_DIR"
 
 # Nettoyage : garder seulement les 5 dernieres
-ls -t "$BACKUP_DIR"/backup_*.tar.gz | tail -n +$((MAX_BACKUPS + 1)) | xargs rm -f 2>/dev/null
+ls -t "$BACKUP_DIR"/backup_*.tar.gz | tail -n +$((MAX_BACKUPS + 1)) | xargs rm -f 2>/dev/null || true
 
 # Marquer comme termine
 echo "{\"running\":false,\"step\":\"Termine\",\"percent\":100,\"file\":\"backup_$DATE.tar.gz\"}" > "$STATUS_FILE"

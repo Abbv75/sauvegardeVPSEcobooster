@@ -27,10 +27,8 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           password: ${{ secrets.VPS_PASSWORD }}
           script: |
-            mkdir -p /var/www/sauvegarde/public/api
-            mkdir -p /var/www/sauvegarde/scripts
-            mkdir -p /var/backups/vps-ecobooster
-            chmod 700 /var/backups/vps-ecobooster
+            mkdir -p /var/www/sauvegarde/public/api /var/www/sauvegarde/scripts /var/www/sauvegarde/docker /var/backups/vps-ecobooster
+            chown -R www-data:www-data /var/backups/vps-ecobooster
 
       - name: Upload frontend files
         uses: appleboy/scp-action@v0.1.7
@@ -52,16 +50,6 @@ jobs:
           target: "/var/www/sauvegarde/public/api/"
           strip_components: 2
 
-      - name: Upload htaccess
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          password: ${{ secrets.VPS_PASSWORD }}
-          source: "public/.htaccess"
-          target: "/var/www/sauvegarde/public/"
-          strip_components: 1
-
       - name: Upload scripts
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -71,8 +59,17 @@ jobs:
           source: "scripts/"
           target: "/var/www/sauvegarde/scripts/"
           strip_components: 1
-          
-      - name: Finalize setup
+
+      - name: Upload Docker configs
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          source: "Dockerfile.prod,docker-compose.prod.yml,docker/nginx.conf"
+          target: "/var/www/sauvegarde/"
+
+      - name: Finalize & restart Docker
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -80,9 +77,9 @@ jobs:
           password: ${{ secrets.VPS_PASSWORD }}
           script: |
             chmod +x /var/www/sauvegarde/scripts/backup.sh
-            # Installer le cron si pas encore present
             if [ ! -f /etc/cron.d/vps-backup ]; then
               echo "0 2 * * * root /bin/bash /var/www/sauvegarde/scripts/backup.sh >> /var/log/vps-backup-cron.log 2>&1" > /etc/cron.d/vps-backup
               chmod 644 /etc/cron.d/vps-backup
             fi
-            systemctl reload apache2 || true
+            cd /var/www/sauvegarde
+            docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
